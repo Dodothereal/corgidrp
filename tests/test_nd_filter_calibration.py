@@ -13,10 +13,14 @@ import corgidrp
 import corgidrp.fluxcal as fluxcal
 import corgidrp.nd_filter_calibration as nd_filter_calibration
 import corgidrp.l2b_to_l3 as l2b_tol3
-import corgidrp.data as data 
+import corgidrp.data as data
 from corgidrp.data import (Image, Dataset, FluxcalFactor,
     NDFilterSweetSpotDataset, FpamFsamCal)
 import corgidrp.mocks as mocks
+
+# Mark all tests in this file to run serially (not in parallel)
+# This file uses shared testcalib directory without worker isolation
+pytestmark = pytest.mark.serial
 
 here = os.path.abspath(os.path.dirname(__file__))
 
@@ -597,7 +601,7 @@ def test_background_effect(tmp_path):
     
     output_directory = str(tmp_path / "output")
     if not os.path.exists(output_directory):
-        os.mkdir(output_directory)
+        os.makedirs(output_directory, exist_ok=True)
     
     results_no = nd_filter_calibration.create_nd_filter_cal(
         ds_no, OD_RASTER_THRESHOLD, PHOT_METHOD, FLUX_OR_IRR, PHOT_ARGS, 

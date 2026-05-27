@@ -1,5 +1,6 @@
 from astropy.io import fits
 import os
+import pytest
 
 import corgidrp.data as data
 import corgidrp.mocks as mocks
@@ -14,6 +15,10 @@ from scipy.ndimage import median_filter
 from pytest import approx
 
 from collections import Counter
+
+# Mark all tests in this file to run serially (not in parallel)
+# This file has module-level data generation that requires file access
+pytestmark = pytest.mark.serial
 
 ###########################################
 ### Create a dummy non-linearity file ####
@@ -340,7 +345,10 @@ def remove_cosmics_iit(image, fwc, sat_thresh, plat_thresh, cosm_filter, cosm_bo
 ## Run tests ##
 
 ###### create simulated data
-datadir = os.path.join(os.path.dirname(__file__), "simdata")
+# Use worker-specific directories for pytest-xdist isolation
+_worker_id = os.environ.get('PYTEST_XDIST_WORKER', 'master')
+_worker_suffix = f"_{_worker_id}" if _worker_id != 'master' else ""
+datadir = os.path.join(os.path.dirname(__file__), f"simdata{_worker_suffix}")
 
 detector_params = data.DetectorParams({}, date_valid=Time("2023-11-01 00:00:00"))
 

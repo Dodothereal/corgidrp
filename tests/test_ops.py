@@ -9,29 +9,26 @@ import corgidrp.mocks as mocks
 
 
 
-def test_ops_produces_expected_file(): 
+def test_ops_produces_expected_file(tmp_path):
     """
     Tests that the ops module produces the expected files. Based on test_autoreducingin test_walker.py
     """
 
     # create dirs
-    datadir = os.path.join(os.path.dirname(__file__), "simdata")
-    if not os.path.exists(datadir):
-        os.mkdir(datadir)
-    outputdir = os.path.join(os.path.dirname(__file__), "ops_output")
-    if not os.path.exists(outputdir):
-        os.mkdir(outputdir)
-    main_cal_dir = os.path.join(os.path.dirname(__file__), "ops_cal_dir")
-    if not os.path.exists(main_cal_dir):
-        os.mkdir(main_cal_dir)
+    datadir = tmp_path / "simdata"
+    datadir.mkdir(parents=True, exist_ok=True)
+    outputdir = tmp_path / "ops_output"
+    outputdir.mkdir(parents=True, exist_ok=True)
+    main_cal_dir = tmp_path / "ops_cal_dir"
+    main_cal_dir.mkdir(parents=True, exist_ok=True)
 
     # create simulated data
-    l1_dataset = mocks.create_prescan_files(filedir=datadir, arrtype="SCI", numfiles=2)
+    l1_dataset = mocks.create_prescan_files(filedir=str(datadir), arrtype="SCI", numfiles=2)
     # simulate the expected CGI naming convention
     fname_template = "cgi_0200001999001000{:03d}_20250415t0305102_l1_.fits"
     for i, image in enumerate(l1_dataset):
         image.filename = fname_template.format(i)
-    l1_dataset.save(filedir=datadir)
+    l1_dataset.save(filedir=str(datadir))
     filelist = [frame.filepath for frame in l1_dataset]
 
 
@@ -45,7 +42,7 @@ def test_ops_produces_expected_file():
     input_non_linearity_filename = "nonlin_table_TVAC.txt"
     input_non_linearity_path = os.path.join(os.path.dirname(__file__), "test_data", input_non_linearity_filename)
     test_non_linearity_filename = input_non_linearity_filename.split(".")[0] + ".fits"
-    nonlin_fits_filepath = os.path.join(os.path.dirname(__file__), main_cal_dir, test_non_linearity_filename)
+    nonlin_fits_filepath = str(main_cal_dir / test_non_linearity_filename)
     tvac_nonlin_data = np.genfromtxt(input_non_linearity_path, delimiter=",")
 
     pri_hdr, ext_hdr, errhdr, dqhdr = mocks.create_default_calibration_product_headers()

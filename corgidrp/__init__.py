@@ -2,9 +2,17 @@ import configparser
 import os
 import pathlib
 import numpy as np
+import tempfile
 
 __version__ = "4.1"
 version = __version__ # temporary backwards compatability 
+
+# Handle pytest-xdist worker isolation BEFORE any caldb initialization
+_worker_id = os.environ.get('PYTEST_XDIST_WORKER', 'master')
+if _worker_id != 'master':
+    # Running under pytest-xdist - isolate this worker
+    _worker_tmp = pathlib.Path(tempfile.mkdtemp(prefix=f'corgidrp_worker_{_worker_id}_'))
+    os.environ['CORGIDRP_WORKER_TMP'] = str(_worker_tmp) 
 
 #### Create a configuration file for the corgidrp if it doesn't exist. 
 def create_config_dir():
@@ -12,8 +20,14 @@ def create_config_dir():
     Checks if the default .corgidrp directory exists, and if not, it sets it up
     """
     global config_folder
-    homedir = pathlib.Path.home()
-    config_folder = os.path.join(homedir, ".corgidrp")
+
+    # Use worker-specific temp dir if running under pytest-xdist
+    worker_tmp = os.environ.get('CORGIDRP_WORKER_TMP')
+    if worker_tmp:
+        config_folder = os.path.join(worker_tmp, ".corgidrp")
+    else:
+        homedir = pathlib.Path.home()
+        config_folder = os.path.join(homedir, ".corgidrp")
     # replace legacy file with folder if needed
     if os.path.isfile(config_folder):
         oldconfig = configparser.ConfigParser()
@@ -24,12 +38,12 @@ def create_config_dir():
 
     # make folder if doesn't exist
     if not os.path.isdir(config_folder):
-        os.mkdir(config_folder)
+        os.makedirs(config_folder, exist_ok=True)
 
     # make default calibrations folder if it doesn't exist
     default_cal_dir = os.path.join(config_folder, "default_calibs")
     if not os.path.exists(default_cal_dir):
-        os.mkdir(default_cal_dir)
+        os.makedirs(default_cal_dir, exist_ok=True)
 
     # write config if it doesn't exist
     config_filepath = os.path.join(config_folder, "corgidrp.cfg")
@@ -64,7 +78,7 @@ def update_pipeline_settings():
     global caldb_filepath, default_cal_dir, track_individual_errors, chunk_size, image_dtype, dq_dtype, skip_missing_cal_steps, jit_calib_id
     # borrowed from the kpicdrp caldb
     # load in default caldbs based on configuration file
-    config_filepath = os.path.join(pathlib.Path.home(), ".corgidrp", "corgidrp.cfg")
+    config_filepath = os.path.join(config_folder, "corgidrp.cfg")
     config = configparser.ConfigParser()
     config.read(config_filepath)
 
@@ -75,6 +89,13 @@ def update_pipeline_settings():
     ## pipeline settings
     caldb_filepath = config.get("PATH", "caldb", fallback=None) # path to calibration db
     default_cal_dir = config.get("PATH", "default_calibs", fallback=None) # path to default calibrations directory
+
+    # Override paths for pytest-xdist workers to ensure isolation
+    worker_tmp = os.environ.get('CORGIDRP_WORKER_TMP')
+    if worker_tmp:
+        worker_config_dir = os.path.join(worker_tmp, ".corgidrp")
+        caldb_filepath = os.path.join(worker_config_dir, "caldb.csv")
+        default_cal_dir = os.path.join(worker_config_dir, "default_calibs")
     track_individual_errors = _bool_map[config.get("DATA", "track_individual_errors", fallback='false').lower()] # save each individual error component separately?
     chunk_size = int(float(config.get("DATA", "chunk_size", fallback="200"))) # number of frames to process at a time if pocessing in chunks for RAM conservation
     image_dtype = image_datatype_map[config.get("DATA", "image_dtype", fallback="32")] # bit size for image and error data
